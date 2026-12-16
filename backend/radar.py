@@ -26,9 +26,12 @@ import shutil
 import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 DEFAULT_ROOT = "~/Shrinkhal-Github"
 DEFAULT_OUT = "radar.json"
+GITHUB_EVERY_MIN = 30      # ask GitHub at most this often; reuse saved stats in between
+WORKERS = 6                # how many repos to read at the same time
 SKIP_DIRS = {"node_modules", "venv", ".venv", "__pycache__"}
 
 # Lower number = more urgent. Used to sort the repo list.
@@ -331,37 +334,78 @@ def parse_github(data, today):
 # Putting it together
 # ------------------------------------------------------------------
 
-def build_report(root, use_github=True, today=None):
+def read_all_repos(paths, git, root):
+    """Read many repos at the same time (6 at once).
+    Each `git status` mostly waits for the disk, so threads make it faster."""
+    with ThreadPoolExecutor(max_workers=WORKERS) as pool:
+        jobs = [pool.submit(read_repo, path, git) for path in paths]
+        repos = [job.result() for job in jobs]
+    for repo in repos:
+        # "Projects/personal-api" vs "personal-api": tells same-named repos apart
+        repo["rel"] = os.path.relpath(repo["path"], root)
+    return repos
+
+
+def load_previous(out_path):
+    """The last radar.json we wrote, or None."""
+    try:
+        with open(os.path.abspath(os.path.expanduser(out_path))) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def github_is_fresh(previous, minutes, now):
+    """True if the last GitHub stats are younger than `minutes`."""
+    if not previous:
+        return False
+    github = previous.get("github") or {}
+    if not github.get("ok") or not github.get("fetched_at"):
+        return False
+    try:
+        fetched = datetime.datetime.fromisoformat(github["fetched_at"])
+    except ValueError:
+        return False
+    return now - fetched < datetime.timedelta(minutes=minutes)
+
+
+def get_github(use_github, previous, github_every, today, now):
+    """GitHub stats: skipped, reused from last time, or fetched fresh."""
+    if not use_github:
+        return {"ok": False, "error": "skipped (--no-github)"}
+    if github_is_fresh(previous, github_every, now):
+        github = previous["github"]
+        github["cached"] = True
+        return github
+    data, error = fetch_github(find_program("gh"))
+    if error:
+        return {"ok": False, "error": error}
+    try:
+        github = parse_github(data, today)
+    except (KeyError, TypeError) as problem:
+        return {"ok": False, "error": "unexpected GitHub answer: " + str(problem)}
+    github["fetched_at"] = now.isoformat(timespec="seconds")
+    github["cached"] = False
+    return github
+
+
+def build_report(root, use_github=True, today=None, previous=None, github_every=GITHUB_EVERY_MIN):
     today = today or datetime.date.today()
+    now = datetime.datetime.now().astimezone()
     root = os.path.abspath(os.path.expanduser(root))
     git = find_program("git") or "git"
 
-    repos = []
-    for path in find_repos(root):
-        repo = read_repo(path, git)
-        # "Projects/personal-api" vs "personal-api": tells same-named repos apart
-        repo["rel"] = os.path.relpath(path, root)
-        repos.append(repo)
-
-    github = {"ok": False, "error": "skipped (--no-github)"}
-    if use_github:
-        data, error = fetch_github(find_program("gh"))
-        if error:
-            github = {"ok": False, "error": error}
-        else:
-            try:
-                github = parse_github(data, today)
-            except (KeyError, TypeError) as problem:
-                github = {"ok": False, "error": "unexpected GitHub answer: " + str(problem)}
+    repos = read_all_repos(find_repos(root), git, root)
+    github = get_github(use_github, previous, github_every, today, now)
 
     # Add GitHub numbers to the local repos that live on GitHub
     stats = github.get("repos", {}) if github["ok"] else {}
+    empty = {"stars": None, "forks": None, "open_issues": None, "open_prs": None, "ci": None}
     for repo in repos:
         slug = (repo["github"] or "").lower()
-        repo.update(stats.get(slug, {"stars": None, "forks": None, "open_issues": None, "open_prs": None, "ci": None}))
+        repo.update(stats.get(slug, empty))
 
     repos.sort(key=lambda r: (STATE_RANK[r["state"]], r["name"].lower()))
-    github.pop("repos", None)  # per-repo numbers now live inside each repo
 
     attention = 0
     for repo in repos:
@@ -370,7 +414,7 @@ def build_report(root, use_github=True, today=None):
 
     return {
         "version": 1,
-        "generated_at": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
+        "generated_at": now.isoformat(timespec="seconds"),
         "root": root,
         "summary": {"repos": len(repos), "attention": attention},
         "github": github,
@@ -414,9 +458,10 @@ def print_summary(report):
     g = report["github"]
     print("-" * 70)
     if g["ok"]:
+        note = "  (saved, refreshes every " + str(GITHUB_EVERY_MIN) + " min)" if g.get("cached") else ""
         print("GitHub @" + g["login"] + ":  streak " + str(g["streak_days"]) + "d  |  "
               + str(g["contributions_7d"]) + " this week  |  " + str(g["followers"]) + " followers  |  "
-              + str(g["public_repos"]) + " public repos  |  *" + str(g["total_stars"]))
+              + str(g["public_repos"]) + " public repos  |  *" + str(g["total_stars"]) + note)
     else:
         print("GitHub: off (" + g["error"] + ")")
 
@@ -427,9 +472,13 @@ def main(argv=None):
     parser.add_argument("--out", default=DEFAULT_OUT, help="where to write the JSON")
     parser.add_argument("--no-github", action="store_true", help="skip GitHub stats")
     parser.add_argument("--print", action="store_true", help="also print a summary table")
+    parser.add_argument("--github-every", type=int, default=GITHUB_EVERY_MIN,
+                        help="minutes to reuse saved GitHub stats (0 = always fetch)")
     args = parser.parse_args(argv)
 
-    report = build_report(args.root, use_github=not args.no_github)
+    previous = load_previous(args.out)
+    report = build_report(args.root, use_github=not args.no_github,
+                          previous=previous, github_every=args.github_every)
     path = write_json(report, args.out)
     if args.print:
         print_summary(report)

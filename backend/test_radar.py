@@ -11,6 +11,7 @@ import os
 import subprocess
 import tempfile
 import unittest
+from unittest import mock
 
 import radar
 
@@ -220,6 +221,37 @@ class FetchGitHubTests(unittest.TestCase):
         data, error = radar.fetch_github(None)
         self.assertIsNone(data)
         self.assertIn("not installed", error)
+
+
+class GitHubCacheTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.now = datetime.datetime.now().astimezone()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def previous(self, minutes_ago):
+        fetched = self.now - datetime.timedelta(minutes=minutes_ago)
+        return {"github": {"ok": True, "login": "Shrinkhal01", "fetched_at": fetched.isoformat(), "repos": {}}}
+
+    def test_fresh_stats_are_reused(self):
+        with mock.patch.object(radar, "fetch_github") as fetch:
+            report = radar.build_report(self.tmp.name, previous=self.previous(5), github_every=30)
+            fetch.assert_not_called()
+        self.assertTrue(report["github"]["cached"])
+        self.assertEqual(report["github"]["login"], "Shrinkhal01")
+
+    def test_old_stats_are_fetched_again(self):
+        with mock.patch.object(radar, "fetch_github", return_value=(None, "offline")) as fetch:
+            report = radar.build_report(self.tmp.name, previous=self.previous(45), github_every=30)
+            fetch.assert_called_once()
+        self.assertFalse(report["github"]["ok"])
+
+    def test_zero_means_always_fetch(self):
+        with mock.patch.object(radar, "fetch_github", return_value=(None, "offline")) as fetch:
+            radar.build_report(self.tmp.name, previous=self.previous(1), github_every=0)
+            fetch.assert_called_once()
 
 
 if __name__ == "__main__":
