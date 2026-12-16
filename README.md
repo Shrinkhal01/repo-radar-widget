@@ -53,7 +53,8 @@ ln -s ~/Shrinkhal-Github/repo-radar-widget/ubersicht/repo-radar.widget \
 - **Click a repo** → Terminal opens in that folder
 - Data: `~/.repo-radar/radar.json` · errors: `~/.repo-radar/error.log`
 - Refresh now: Übersicht menu bar icon → **Refresh All Widgets**
-- Move it: change `top` / `right` at the top of `className`
+- **Move it: drag the header** (big number + title) · **double-click** the header → back to the default spot
+- If dragging does nothing: Übersicht menu → **Preferences** → let widgets be **in front of desktop items / clickable**
 
 ## Native widget (parked) — build it on your Mac (one time)
 
