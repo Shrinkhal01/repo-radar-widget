@@ -54,6 +54,7 @@ ln -s ~/Shrinkhal-Github/repo-radar-widget/ubersicht/repo-radar.widget \
 - Data: `~/.repo-radar/radar.json` · errors: `~/.repo-radar/error.log`
 - Refresh now: Übersicht menu bar icon → **Refresh All Widgets**
 - **Move it: drag the header** (big number + title) · **double-click** the header → back to the default spot
+- **Resize it: drag the grip ⌟ in the bottom-right corner** → taller card = more rows · double-click the header also resets the size
 - If dragging does nothing: Übersicht menu → **Preferences** → let widgets be **in front of desktop items / clickable**
 
 ## Native widget (parked) — build it on your Mac (one time)
