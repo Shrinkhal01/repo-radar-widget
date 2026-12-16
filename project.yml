@@ -1,0 +1,76 @@
+# XcodeGen recipe: turns this file into RepoRadar.xcodeproj
+#   brew install xcodegen
+#   xcodegen generate
+# Do NOT edit the .xcodeproj by hand; edit this file and run xcodegen again.
+
+name: RepoRadar
+
+options:
+  bundleIdPrefix: com.shrinkhal
+  deploymentTarget:
+    macOS: "14.0"
+
+settings:
+  base:
+    DEVELOPMENT_TEAM: "PUT_YOUR_TEAM_ID_HERE"   # 10 letters/digits, see README step 2
+    CODE_SIGN_STYLE: Automatic
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+
+targets:
+
+  # The menu bar helper: runs radar.py every 10 min, saves radar.json for the widget
+  RepoRadar:
+    type: application
+    platform: macOS
+    sources:
+      - path: app
+      - path: shared
+      - path: backend/radar.py
+        buildPhase: resources
+    info:
+      path: config/App-Info.plist
+      properties:
+        CFBundleDisplayName: Repo Radar
+        LSUIElement: true                 # menu bar only, no Dock icon
+        AppGroupID: "$(TeamIdentifierPrefix)com.shrinkhal.reporadar"
+        CFBundleURLTypes:
+          - CFBundleURLName: com.shrinkhal.reporadar
+            CFBundleURLSchemes: [reporadar]
+    entitlements:
+      path: config/App.entitlements
+      properties:
+        com.apple.security.app-sandbox: false      # needs to run git + python
+        com.apple.security.application-groups:
+          - "$(TeamIdentifierPrefix)com.shrinkhal.reporadar"
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.shrinkhal.reporadar
+        ENABLE_HARDENED_RUNTIME: NO
+    dependencies:
+      - target: RepoRadarWidget              # embeds the widget inside the app
+
+  # The widget: sandboxed, only reads radar.json
+  RepoRadarWidget:
+    type: app-extension
+    platform: macOS
+    sources:
+      - path: widget
+      - path: shared
+    info:
+      path: config/Widget-Info.plist
+      properties:
+        CFBundleDisplayName: Repo Radar
+        AppGroupID: "$(TeamIdentifierPrefix)com.shrinkhal.reporadar"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: config/Widget.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.application-groups:
+          - "$(TeamIdentifierPrefix)com.shrinkhal.reporadar"
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.shrinkhal.reporadar.widget

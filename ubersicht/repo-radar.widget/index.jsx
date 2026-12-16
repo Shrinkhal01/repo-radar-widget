@@ -24,7 +24,8 @@ export const refreshFrequency = 10 * 60 * 1000; // 10 minutes
 // Left column, just under the macOS widgets (vw/vh = % of the screen,
 // so it stays in place on any display size).
 // Colours = GitHub's dark theme (Primer): canvas #0d1117, border #30363d,
-// text #e6edf3, muted #7d8590, blue #4493f8, green #3fb950, red #f85149, yellow #d29922.
+// text #e6edf3, muted #7d8590, link blue #4493f8,
+// button green #238636 (like GitHub's "New" button), success green #3fb950.
 export const className = `
   top: calc(36vh + 14px);
   left: 0.95vw;
@@ -39,8 +40,8 @@ export const className = `
   box-shadow: 0 8px 24px rgba(1, 4, 9, 0.6);
 
   .top { display: flex; align-items: center; gap: 10px; }
-  .count { font-size: 40px; font-weight: 700; line-height: 1; color: #f85149; }
-  .count.ok { color: #3fb950; }
+  .count { font-size: 40px; font-weight: 700; line-height: 1; color: #3fb950; }
+  .count.ok { color: #7d8590; }
   .title { font-weight: 600; font-size: 14px; color: #e6edf3; }
   .label { color: #7d8590; line-height: 1.35; }
   .user { color: #4493f8; }
@@ -63,10 +64,11 @@ export const className = `
   /* chips look like GitHub labels: rounded pill, tinted background */
   .chip { font-size: 11px; font-weight: 500; padding: 0 7px; line-height: 18px;
           border-radius: 2em; border: 1px solid; white-space: nowrap; }
-  .unpushed, .error { color: #ffa198; background: rgba(248,81,73,0.15); border-color: rgba(248,81,73,0.4); }
-  .changed { color: #e3b341; background: rgba(210,153,34,0.15); border-color: rgba(210,153,34,0.4); }
-  .behind  { color: #79c0ff; background: rgba(56,139,253,0.15); border-color: rgba(56,139,253,0.4); }
-  .local   { color: #7d8590; background: rgba(110,118,129,0.1); border-color: #30363d; }
+  /* green = needs your action (like GitHub's "New" button), grey = just info */
+  .unpushed { color: #ffffff; background: #238636; border-color: rgba(240,246,252,0.1); font-weight: 600; }
+  .changed  { color: #3fb950; background: rgba(46,160,67,0.15); border-color: rgba(46,160,67,0.4); }
+  .behind, .error { color: #e6edf3; background: #21262d; border-color: #30363d; }
+  .local    { color: #7d8590; background: transparent; border-color: #30363d; }
 
   .foot { margin-top: 8px; padding-top: 8px; border-top: 1px solid #21262d; color: #7d8590; font-size: 10px; }
   .clean { padding: 8px 0; color: #3fb950; }
