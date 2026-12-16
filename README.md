@@ -143,3 +143,8 @@ python3 -m unittest -v test_radar.py     # tests
 - "behind" uses your **last fetch** → run `git fetch` to refresh it.
 - Writes JSON via a **temp file + swap** → the widget never sees a half file.
 - Python **standard library only**.
+
+## Credits
+
+- **Shrinkhal** ([@Shrinkhal01](https://github.com/Shrinkhal01)): idea, design choices, testing on a real Mac, every git command
+- **Claude** (Anthropic): pair programmer; wrote the Python backend, tests, Übersicht widget and the parked Swift code with Shrinkhal
