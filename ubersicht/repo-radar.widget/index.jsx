@@ -39,7 +39,8 @@ export const className = `
   font: 12px -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
   box-shadow: 0 8px 24px rgba(1, 4, 9, 0.6);
 
-  .top { display: flex; align-items: center; gap: 10px; }
+  .top { display: flex; align-items: center; gap: 10px; cursor: grab; }
+  .top:active { cursor: grabbing; }
   .count { font-size: 40px; font-weight: 700; line-height: 1; color: #3fb950; }
   .count.ok { color: #7d8590; }
   .title { font-weight: 600; font-size: 14px; color: #e6edf3; }
@@ -101,6 +102,81 @@ function openInTerminal(path) {
   run(`open -a Terminal "${path.replace(/"/g, '\\"')}"`);
 }
 
+// ---------- dragging (like moving a macOS widget) ----------
+// Grab the header and drop the card anywhere. The spot is saved in
+// localStorage, so it stays there after refreshes and restarts.
+// Double-click the header to send it back to the default spot.
+
+const POSITION_KEY = "repo-radar-position";
+
+// Übersicht puts our className on the box AROUND what render() returns,
+// so the box we move is the parent of our root <div>.
+function widgetBox(element) {
+  const root = element.closest("[data-radar-root]");
+  return root ? root.parentElement : null;
+}
+
+function loadPosition() {
+  try {
+    return JSON.parse(localStorage.getItem(POSITION_KEY));
+  } catch (e) {
+    return null;
+  }
+}
+
+function savePosition(left, top) {
+  try {
+    localStorage.setItem(POSITION_KEY, JSON.stringify({ left: left, top: top }));
+  } catch (e) {}
+}
+
+// Runs every time the widget is drawn: put it back at the saved spot
+function placeAtSavedSpot(rootElement) {
+  if (!rootElement) return;
+  const box = rootElement.parentElement;
+  const saved = loadPosition();
+  if (box && saved) {
+    box.style.left = saved.left + "px";
+    box.style.top = saved.top + "px";
+  }
+}
+
+function startDrag(event) {
+  const box = widgetBox(event.currentTarget);
+  if (!box) return;
+  event.preventDefault();
+
+  const start = box.getBoundingClientRect();
+  const mouseX = event.clientX;
+  const mouseY = event.clientY;
+
+  function move(e) {
+    box.style.left = start.left + (e.clientX - mouseX) + "px";
+    box.style.top = start.top + (e.clientY - mouseY) + "px";
+  }
+
+  function drop() {
+    window.removeEventListener("mousemove", move);
+    window.removeEventListener("mouseup", drop);
+    const end = box.getBoundingClientRect();
+    savePosition(Math.round(end.left), Math.round(end.top));
+  }
+
+  window.addEventListener("mousemove", move);
+  window.addEventListener("mouseup", drop);
+}
+
+function resetPosition(event) {
+  try {
+    localStorage.removeItem(POSITION_KEY);
+  } catch (e) {}
+  const box = widgetBox(event.currentTarget);
+  if (box) {
+    box.style.left = "";
+    box.style.top = "";
+  }
+}
+
 // ---------- 3. What gets drawn ----------
 
 export const render = ({ output, error }) => {
@@ -109,8 +185,10 @@ export const render = ({ output, error }) => {
     report = JSON.parse(output);
   } catch (e) {
     return (
-      <div>
-        <div className="title">Repo Radar</div>
+      <div data-radar-root ref={placeAtSavedSpot}>
+        <div className="top" onMouseDown={startDrag} onDoubleClick={resetPosition}>
+          <div className="title">Repo Radar</div>
+        </div>
         <div className="foot">Waiting for the first scan… (errors go to ~/.repo-radar/error.log)</div>
       </div>
     );
@@ -121,8 +199,9 @@ export const render = ({ output, error }) => {
   const count = report.summary.attention;
 
   return (
-    <div>
-      <div className="top">
+    <div data-radar-root ref={placeAtSavedSpot}>
+      <div className="top" onMouseDown={startDrag} onDoubleClick={resetPosition}
+           title="Drag to move · double-click to reset">
         <div className={count > 0 ? "count" : "count ok"}>{count}</div>
         <div className="label">
           <div className="title">Repo Radar</div>
