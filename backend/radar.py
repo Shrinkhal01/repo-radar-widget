@@ -25,6 +25,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 
 DEFAULT_ROOT = "~/Shrinkhal-Github"
 DEFAULT_OUT = "radar.json"
@@ -178,22 +179,15 @@ def read_repo(path, git="git"):
 # Part 2: GitHub stats (one GraphQL call through the gh CLI)
 # ------------------------------------------------------------------
 
-GITHUB_QUERY = """
+# Two small queries instead of one big one.
+# (One query for 100 repos with CI status timed out on GitHub: HTTP 502.)
+
+PROFILE_QUERY = """
 query {
   viewer {
     login
     followers { totalCount }
     publicRepos: repositories(ownerAffiliations: OWNER, privacy: PUBLIC) { totalCount }
-    repositories(ownerAffiliations: OWNER, first: 100, orderBy: {field: PUSHED_AT, direction: DESC}) {
-      nodes {
-        nameWithOwner
-        stargazerCount
-        forkCount
-        issues(states: OPEN) { totalCount }
-        pullRequests(states: OPEN) { totalCount }
-        defaultBranchRef { target { ... on Commit { statusCheckRollup { state } } } }
-      }
-    }
     contributionsCollection {
       contributionCalendar {
         totalContributions
@@ -204,21 +198,75 @@ query {
 }
 """
 
+# $after is the bookmark: "give me the next 20 repos after this one"
+REPOS_QUERY = """
+query($after: String) {
+  viewer {
+    repositories(ownerAffiliations: OWNER, first: 20, after: $after,
+                 orderBy: {field: PUSHED_AT, direction: DESC}) {
+      pageInfo { hasNextPage endCursor }
+      nodes {
+        nameWithOwner
+        stargazerCount
+        forkCount
+        issues(states: OPEN) { totalCount }
+        pullRequests(states: OPEN) { totalCount }
+        defaultBranchRef { target { ... on Commit { statusCheckRollup { state } } } }
+      }
+    }
+  }
+}
+"""
+
+MAX_PAGES = 10   # 10 pages x 20 = up to 200 repos
+
 # GitHub's CI words -> our short words
 CI_WORDS = {"SUCCESS": "pass", "FAILURE": "fail", "ERROR": "fail", "PENDING": "running", "EXPECTED": "running"}
 
 
+def ask_github(gh, query, after=None):
+    """Send one GraphQL query through gh. Tries twice (GitHub sometimes gives 502).
+    Returns (data, error_text)."""
+    cmd = [gh, "api", "graphql", "-f", "query=" + query]
+    if after:
+        cmd += ["-f", "after=" + after]
+    error = "gh api failed"
+    for attempt in range(2):
+        code, out, err = run(cmd, timeout=40)
+        if code == 0:
+            try:
+                return json.loads(out), None
+            except json.JSONDecodeError:
+                return None, "GitHub answer was not JSON"
+        error = (err.strip() or "gh api failed")[:200]
+        time.sleep(2)
+    return None, error
+
+
 def fetch_github(gh):
-    """Ask GitHub for the raw stats. Returns (data, error_text)."""
+    """Ask GitHub for the profile, then the repos page by page.
+    Returns (data shaped like one big answer, error_text)."""
     if gh is None:
         return None, "gh CLI not installed (brew install gh)"
-    code, out, err = run([gh, "api", "graphql", "-f", "query=" + GITHUB_QUERY], timeout=40)
-    if code != 0:
-        return None, (err.strip() or "gh api failed")[:200]
-    try:
-        return json.loads(out), None
-    except json.JSONDecodeError:
-        return None, "GitHub answer was not JSON"
+
+    data, error = ask_github(gh, PROFILE_QUERY)
+    if error:
+        return None, error
+
+    nodes = []
+    after = None
+    for page in range(MAX_PAGES):
+        answer, error = ask_github(gh, REPOS_QUERY, after)
+        if error:
+            return None, error
+        repos = answer["data"]["viewer"]["repositories"]
+        nodes.extend(repos["nodes"])
+        if not repos["pageInfo"]["hasNextPage"]:
+            break
+        after = repos["pageInfo"]["endCursor"]
+
+    data["data"]["viewer"]["repositories"] = {"nodes": nodes}
+    return data, None
 
 
 def streak_days(counts, today):

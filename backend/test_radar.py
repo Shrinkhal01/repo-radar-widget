@@ -182,5 +182,45 @@ class GitHubParseTests(unittest.TestCase):
         self.assertIsNone(g["repos"]["shrinkhal01/empty"]["ci"])
 
 
+FAKE_GH = r"""#!/usr/bin/env python3
+# Pretends to be `gh api graphql`: profile first, then 2 pages of repos.
+import json, sys
+args = " ".join(sys.argv)
+def repo(name):
+    return {"nameWithOwner": "Shrinkhal01/" + name, "stargazerCount": 1, "forkCount": 0,
+            "issues": {"totalCount": 0}, "pullRequests": {"totalCount": 0}, "defaultBranchRef": None}
+if "contributionsCollection" in args:
+    print(json.dumps({"data": {"viewer": {"login": "Shrinkhal01", "followers": {"totalCount": 3},
+        "publicRepos": {"totalCount": 3}, "contributionsCollection": {"contributionCalendar":
+        {"totalContributions": 5, "weeks": [{"contributionDays": [{"date": "2026-12-16", "contributionCount": 5}]}]}}}}}))
+elif "after=page2" in args:
+    print(json.dumps({"data": {"viewer": {"repositories": {"pageInfo": {"hasNextPage": False, "endCursor": None},
+        "nodes": [repo("c")]}}}}))
+else:
+    print(json.dumps({"data": {"viewer": {"repositories": {"pageInfo": {"hasNextPage": True, "endCursor": "page2"},
+        "nodes": [repo("a"), repo("b")]}}}}))
+"""
+
+
+class FetchGitHubTests(unittest.TestCase):
+    def test_pages_are_joined(self):
+        with tempfile.TemporaryDirectory() as folder:
+            gh = os.path.join(folder, "gh")
+            with open(gh, "w") as f:
+                f.write(FAKE_GH)
+            os.chmod(gh, 0o755)
+            data, error = radar.fetch_github(gh)
+            self.assertIsNone(error)
+            g = radar.parse_github(data, datetime.date(2026, 12, 16))
+            self.assertEqual(sorted(g["repos"]), ["shrinkhal01/a", "shrinkhal01/b", "shrinkhal01/c"])
+            self.assertEqual(g["total_stars"], 3)
+            self.assertEqual(g["streak_days"], 1)
+
+    def test_missing_gh(self):
+        data, error = radar.fetch_github(None)
+        self.assertIsNone(data)
+        self.assertIn("not installed", error)
+
+
 if __name__ == "__main__":
     unittest.main()
