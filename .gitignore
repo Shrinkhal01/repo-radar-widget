@@ -1,3 +1,11 @@
 radar.json
 radar.json.tmp
 __pycache__/
+
+# Xcode (made by xcodegen / builds)
+RepoRadar.xcodeproj/
+build/
+DerivedData/
+xcuserdata/
+.DS_Store
+build.log

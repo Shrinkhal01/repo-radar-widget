@@ -15,24 +15,98 @@ Why split? → macOS widgets are **sandboxed** → they **can't run `git`** or r
 
 | Phase | What | Status |
 |---|---|---|
-| 1 | Python backend → `radar.json` | ✅ done |
-| 2 | `launchd` job, every 10 min | next |
-| 3 | Xcode app + WidgetKit widget | later |
-| 4 | Polish + review loop | later |
+| 1 | Python backend → `radar.json` | ✅ |
+| 2 | Faster backend: **6 repos at once**, GitHub **every 30 min** (cached) | ✅ |
+| 3 | **Desktop widget (Übersicht)**: runs the backend every 10 min, draws on the wallpaper | ✅ in use |
+| 4 | Native WidgetKit version (`app/`, `widget/`, `build.command`) | ⏸ parked: needs Xcode + ~30 GB free |
+| 5 | Polish + review loop | next |
 
-## Phase 1: run the backend
+## Folder map
+
+```
+backend/radar.py        the reporter (Python)          → bundled inside the app
+backend/test_radar.py   16 tests
+shared/RadarData.swift  shape of radar.json + where it lives (app AND widget use it)
+app/RepoRadarApp.swift  menu bar helper: runs python every 10 min, saves, pokes widget
+widget/RepoRadarWidget.swift   the widget: only READS and draws
+project.yml             XcodeGen recipe → makes RepoRadar.xcodeproj
+config/                 made by xcodegen (Info.plists, entitlements)
+```
+
+**Data flow:** helper app → `python3 radar.py` → temp `radar.json` → copied into the **App Group** folder → `WidgetCenter.reloadAllTimelines()` → widget redraws.
+
+- **App Group** = a shared drawer → **because** the sandboxed widget can't open any other folder.
+
+## Desktop widget (Übersicht) — what we use now
+
+**No Xcode, no Claude.** Übersicht runs `radar.py` every 10 min and draws the result on your desktop.
+
+```bash
+brew install --cask ubersicht
+open -a Übersicht
+ln -s ~/Shrinkhal-Github/repo-radar-widget/ubersicht/repo-radar.widget \
+      ~/Library/Application\ Support/Übersicht/widgets/
+```
+
+- File: `ubersicht/repo-radar.widget/index.jsx` (edit = live reload)
+- Shows: **count**, **streak / this week / stars / followers**, top **8 repos** with chips + CI dot
+- **Click a repo** → Terminal opens in that folder
+- Data: `~/.repo-radar/radar.json` · errors: `~/.repo-radar/error.log`
+- Refresh now: Übersicht menu bar icon → **Refresh All Widgets**
+- Move it: change `top` / `right` at the top of `className`
+
+## Native widget (parked) — build it on your Mac (one time)
+
+1. **Tools**
+   ```bash
+   brew install xcodegen
+   ```
+   Install **Xcode** (App Store), open it once, and sign in: **Xcode → Settings → Accounts → +** (free Apple ID is fine).
+
+2. **Find your Team ID** (10 characters, the `OU=` part):
+   ```bash
+   security find-certificate -c "Apple Development" -p | openssl x509 -noout -subject
+   ```
+   No certificate yet? In Xcode, Settings → Accounts → your ID → **Manage Certificates → + Apple Development**.
+   Put the ID into `project.yml` → `DEVELOPMENT_TEAM: "ABCDE12345"`.
+
+3. **Make the project and run it**
+   ```bash
+   cd ~/Shrinkhal-Github/repo-radar-widget
+   xcodegen generate
+   open RepoRadar.xcodeproj
+   ```
+   In Xcode: scheme **RepoRadar** → **⌘R**. A radar icon appears in the **menu bar**.
+
+4. **Add the widget**: right-click the desktop → **Edit Widgets** → search **Repo Radar** → pick a size.
+
+5. **Make it permanent** (so it runs without Xcode):
+   ```bash
+   xcodebuild -scheme RepoRadar -configuration Release -derivedDataPath build
+   cp -R build/Build/Products/Release/RepoRadar.app /Applications/
+   open /Applications/RepoRadar.app
+   ```
+   Menu bar icon → **Start at login** ✓.
+
+### If something is off
+- Widget says **"Open the app once"** → Team ID missing/wrong → fix step 2, `xcodegen generate`, run again.
+- Widget **not in the gallery** → run the app from `/Applications` once, wait a minute.
+- Menu shows **"Scan failed: …"** → that line is Python's error; run `python3 backend/radar.py --print` in Terminal to see it fully.
+
+## Speed + battery choices
+
+- **Threads (6)** → `git status` mostly waits on the disk → reading 6 at once is faster.
+- **GitHub every 30 min** → stars/streak change slowly → fewer API calls (`--github-every 0` forces fresh).
+- **`.utility` priority** → macOS runs the scan when the Mac is not busy.
+- **Widget never runs code** → it only reads a small file → almost no battery.
+
+## Phase 1: run the backend alone
 
 ```bash
 cd ~/Shrinkhal-Github/repo-radar-widget/backend
 python3 radar.py --print                 # git + GitHub
 python3 radar.py --no-github --print     # git only
-python3 -m unittest -v test_radar.py     # tests (10)
-```
-
-For GitHub stats, once:
-```bash
-brew install gh
-gh auth login
+python3 -m unittest -v test_radar.py     # tests
 ```
 
 ## Repo states (**U-C-B-L-C**, most urgent first)
@@ -45,7 +119,7 @@ gh auth login
 | **l**ocal | no upstream / no GitHub remote | `git push -u origin <branch>` |
 | **c**lean | nothing to do | — |
 
-## GitHub stats (one GraphQL call via `gh`)
+## GitHub stats (via `gh`: 1 profile query + repo pages of 20)
 
 - per repo: **stars, forks, open issues, open PRs, CI** (pass / fail / running)
 - profile: **followers, public repos, total stars**
