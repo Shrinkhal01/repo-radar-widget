@@ -7,7 +7,7 @@ import { run } from "uebersicht";
 // ---------- settings you may change ----------
 const PROJECT = "~/Shrinkhal-Github/repo-radar-widget";
 const ROOT = "~/Shrinkhal-Github";
-const MAX_ROWS = 8;
+const MAX_ROWS = 7;
 // -------------------------------------------------
 
 const OUT = "~/.repo-radar/radar.json";
@@ -27,10 +27,15 @@ export const refreshFrequency = 10 * 60 * 1000; // 10 minutes
 // text #e6edf3, muted #7d8590, link blue #4493f8,
 // button green #238636 (like GitHub's "New" button), success green #3fb950.
 export const className = `
-  top: calc(36vh + 14px);
-  left: 0.95vw;
-  width: 20.1vw;
-  min-width: 290px;
+  /* Same grid as the macOS widgets (measured on a 1512 pt screen):
+     card width = 20.3vw (one "medium" widget), gap = 1.02vw, left margin = 0.9vw.
+     box-sizing: border-box -> width INCLUDES padding + border, like a native widget.
+     All three cards share one height, so their tops and bottoms line up. */
+  top: calc(36vh - 8px);
+  left: 0.9vw;
+  box-sizing: border-box;
+  width: max(20.3vw, 300px);
+  height: 400px;
   padding: 14px 16px 12px;
   border-radius: 22px;
   background: rgba(13, 17, 23, 0.94);
@@ -73,6 +78,10 @@ export const className = `
 
   .foot { margin-top: 8px; padding-top: 8px; border-top: 1px solid #21262d; color: #7d8590; font-size: 10px; }
   .clean { padding: 8px 0; color: #3fb950; }
+  [data-radar-root] { height: 100%; display: flex; flex-direction: column; }
+  .list { flex: 1; min-height: 0; overflow: hidden;
+          -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 14px), transparent); }
+  .foot { margin-top: auto; }
 `;
 
 // ---------- small helpers ----------
@@ -220,6 +229,7 @@ export const render = ({ output, error }) => {
         </div>
       )}
 
+      <div className="list">
       {urgent.length === 0 && <div className="clean">✓ All repos clean and pushed</div>}
 
       {urgent.map((repo) => (
@@ -230,6 +240,8 @@ export const render = ({ output, error }) => {
           <span className={"chip " + repo.state}>{chipText(repo)}</span>
         </div>
       ))}
+
+      </div>
 
       <div className="foot">
         updated {timeOf(report.generated_at)}
