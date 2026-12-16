@@ -93,6 +93,7 @@ export const className = `
           cursor: nwse-resize; opacity: 0.4;
           border-right: 2px solid #7d8590; border-bottom: 2px solid #7d8590; border-radius: 0 0 4px 0; }
   .grip:hover { opacity: 1; }
+  .logo { width: 18px; height: 18px; border-radius: 5px; vertical-align: -3px; margin-right: 6px; }
 `;
 
 // ---------- small helpers ----------
@@ -278,7 +279,7 @@ export const render = ({ output, error }) => {
     return (
       <div data-radar-root ref={placeAtSavedSpot}>
         <div className="top" onMouseDown={startDrag} onDoubleClick={resetPosition}>
-          <div className="title">Repo Radar</div>
+          <div className="title"><img className="logo" src="repo-radar.widget/icon.png" alt="" onError={(e) => (e.currentTarget.style.display = "none")} />Repo Radar</div>
         </div>
         <div className="foot">Waiting for the first scan… (errors go to ~/.repo-radar/error.log)</div>
       </div>
@@ -296,7 +297,7 @@ export const render = ({ output, error }) => {
            title="Drag to move · double-click to reset">
         <div className={count > 0 ? "count" : "count ok"}>{count}</div>
         <div className="label">
-          <div className="title">Repo Radar</div>
+          <div className="title"><img className="logo" src="repo-radar.widget/icon.png" alt="" onError={(e) => (e.currentTarget.style.display = "none")} />Repo Radar</div>
           {github.login ? <span className="user">@{github.login}</span> : null}
           {github.login ? " · " : ""}
           of {report.summary.repos} repos need care

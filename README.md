@@ -1,3 +1,5 @@
+<img src="assets/icon.png" width="96" alt="Repo Radar icon">
+
 # Repo Radar widget
 
 A **native macOS widget** that shows your git repos' status and GitHub stats.
