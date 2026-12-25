@@ -29,77 +29,73 @@ export const refreshFrequency = 10 * 60 * 1000; // 10 minutes
 // 2. Where and how it sits on the desktop
 // Left column, just under the macOS widgets (vw/vh = % of the screen,
 // so it stays in place on any display size).
-// Colours = GitHub's dark theme (Primer): canvas #0d1117, border #30363d,
-// text #e6edf3, muted #7d8590, link blue #4493f8,
-// button green #238636 (like GitHub's "New" button), success green #3fb950.
+// Colours = Ubuntu 22.04 and its terminal, the same on all cards.
 export const className = `
-  /* Same grid as the macOS widgets (measured on a 1512 pt screen):
-     card width = 20.3vw (one "medium" widget), gap = 1.02vw, left margin = 0.9vw.
-     box-sizing: border-box -> width INCLUDES padding + border, like a native widget.
-     All three cards share one height, so their tops and bottoms line up. */
+  /* First card in the row. All cards share one size and one height. */
   top: calc(36vh - 8px);
   left: 0.9vw;
   box-sizing: border-box;
   width: max(20.3vw, 300px);
   height: 400px;
-  padding: 14px 16px 12px;
-  border-radius: 22px;
-  background: rgba(13, 17, 23, 0.94);
-  border: 1px solid #30363d;
-  color: #e6edf3;
-  font: 12px -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
-  box-shadow: 0 8px 24px rgba(1, 4, 9, 0.6);
+  overflow: hidden;
+  border-radius: 4px;
+  border: 1px solid #3A3A3A;
+  background: #1E1E1E;
+  color: #F2F2F2;
+  font: 13px/1.4 Ubuntu, "Ubuntu Sans", -apple-system, "Helvetica Neue", Arial, sans-serif;
 
-  .top { display: flex; align-items: center; gap: 10px; cursor: grab; }
-  .top:active { cursor: grabbing; }
-  .count { font-size: 40px; font-weight: 700; line-height: 1; color: #3fb950; }
-  .count.ok { color: #7d8590; }
-  .title { font-weight: 600; font-size: 14px; color: #e6edf3; }
-  .label { color: #7d8590; line-height: 1.35; }
-  .user { color: #4493f8; }
-
-  .stats { display: flex; gap: 6px; margin: 12px 0 10px; }
-  .stat { flex: 1; padding: 6px 8px; border: 1px solid #30363d; border-radius: 6px; background: #161b22; }
-  .stat b { display: block; font-size: 15px; font-weight: 600; color: #e6edf3; }
-  .stat span { color: #7d8590; font-size: 10px; }
-  .stat.green b { color: #3fb950; }
-
-  .row { display: flex; align-items: center; gap: 6px; padding: 6px 0;
-         border-top: 1px solid #21262d; cursor: pointer; }
-  .row:hover .name { text-decoration: underline; }
-  .name { flex: 1; font-weight: 600; color: #4493f8;
-          white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .stars { color: #7d8590; font-size: 11px; }
-  .stars i { color: #e3b341; font-style: normal; }
-  .ci { width: 8px; height: 8px; border-radius: 50%; }
-
-  /* chips look like GitHub labels: rounded pill, tinted background */
-  .chip { font-size: 11px; font-weight: 500; padding: 0 7px; line-height: 18px;
-          border-radius: 2em; border: 1px solid; white-space: nowrap; }
-  /* green = needs your action (like GitHub's "New" button), grey = just info */
-  .unpushed { color: #ffffff; background: #238636; border-color: rgba(240,246,252,0.1); font-weight: 600; }
-  .changed  { color: #3fb950; background: rgba(46,160,67,0.15); border-color: rgba(46,160,67,0.4); }
-  .behind, .error { color: #e6edf3; background: #21262d; border-color: #30363d; }
-  .local    { color: #7d8590; background: transparent; border-color: #30363d; }
-
-  .foot { margin-top: 8px; padding-top: 8px; border-top: 1px solid #21262d; color: #7d8590; font-size: 10px; }
-  .clean { padding: 8px 0; color: #3fb950; }
   [data-radar-root] { height: 100%; display: flex; flex-direction: column; }
-  /* The list scrolls (trackpad / mouse wheel). The bottom fades only while
-     there is more below, so the last row is clear once you reach it. */
-  .list { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden;
+
+  /* The top looks like the title bar of an Ubuntu window */
+  .top { display: flex; align-items: center; gap: 10px; padding: 9px 14px; cursor: grab;
+         background: #300A24; border-bottom: 1px solid #3A3A3A; }
+  .top:active { cursor: grabbing; }
+  .title { color: #F2F2F2; font-weight: 700; font-size: 14px; }
+  .label { color: #C5C5C5; font-size: 12px; line-height: 1.4; }
+  .logo { width: 16px; height: 16px; border-radius: 3px; vertical-align: -3px; margin-right: 6px; }
+
+  /* The list scrolls. The bottom fades only while there is more below. */
+  .list { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 0 14px;
           overscroll-behavior: contain; scrollbar-width: thin; }
   .list::-webkit-scrollbar { width: 6px; }
   .list::-webkit-scrollbar-track { background: transparent; }
-  .list::-webkit-scrollbar-thumb { background: #30363d; border-radius: 3px; }
-  .list::-webkit-scrollbar-thumb:hover { background: #484f58; }
+  .list::-webkit-scrollbar-thumb { background: #3A3A3A; border-radius: 3px; }
+  .list::-webkit-scrollbar-thumb:hover { background: #888888; }
   .list.more { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 18px), transparent); }
-  .foot { margin-top: auto; }
-  .grip { position: absolute; right: 7px; bottom: 7px; width: 12px; height: 12px;
-          cursor: nwse-resize; opacity: 0.4;
-          border-right: 2px solid #7d8590; border-bottom: 2px solid #7d8590; border-radius: 0 0 4px 0; }
+
+  .foot { margin-top: auto; padding: 6px 14px 7px; border-top: 1px solid #3A3A3A; color: #888888; font-size: 11px;
+          white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .grip { position: absolute; right: 5px; bottom: 5px; width: 9px; height: 9px; cursor: nwse-resize; opacity: 0.5;
+          border-right: 2px solid #888888; border-bottom: 2px solid #888888; }
   .grip:hover { opacity: 1; }
-  .logo { width: 18px; height: 18px; border-radius: 5px; vertical-align: -3px; margin-right: 6px; }
+
+  .count { font: 700 26px/1 "Ubuntu Mono", "JetBrains Mono", Menlo, monospace; color: #E95420; }
+  .count.ok { color: #8AE234; }
+  .user { color: #D58AE8; }
+
+  .stats { display: flex; border-bottom: 1px solid #3A3A3A; }
+  .stat { flex: 1; padding: 7px 0 7px 14px; border-right: 1px solid #3A3A3A; }
+  .stat:last-child { border-right: none; }
+  .stat b { display: block; font: 700 16px/1.2 "Ubuntu Mono", "JetBrains Mono", Menlo, monospace; }
+  .stat span { color: #888888; font-size: 11px; }
+  .stat.green b { color: #8AE234; }
+
+  .row { display: flex; align-items: center; gap: 6px; padding: 6px 0; border-bottom: 1px solid #3A3A3A; cursor: pointer; }
+  .row:last-child { border-bottom: none; }
+  .row:hover .name { text-decoration: underline; }
+  .name { flex: 1; color: #D58AE8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .stars { color: #888888; font-size: 11px; }
+  .stars i { color: #FCE94F; font-style: normal; }
+  .ci { width: 8px; height: 8px; border-radius: 50%; }
+
+  /* orange = push it, yellow = changed files, grey = just information */
+  .chip { padding: 0 6px; font: 12px/18px "Ubuntu Mono", "JetBrains Mono", Menlo, monospace; border: 1px solid #3A3A3A; border-radius: 3px; white-space: nowrap; }
+  .unpushed { background: #E95420; border-color: #E95420; color: #1A0802; font-weight: 700; }
+  .changed { color: #FCE94F; }
+  .behind { color: #34E2E2; }
+  .error { border-color: #EF2929; }
+  .local { color: #888888; }
+  .clean { padding: 8px 0; color: #8AE234; }
 `;
 
 // ---------- small helpers ----------
@@ -113,7 +109,7 @@ function chipText(repo) {
   return "✓";
 }
 
-const CI_COLORS = { pass: "#3fb950", fail: "#f85149", running: "#d29922" };
+const CI_COLORS = { pass: "#8AE234", fail: "#EF2929", running: "#FCE94F" };
 
 function show(value, suffix = "") {
   return value === null || value === undefined ? "–" : value + suffix;
