@@ -2,16 +2,44 @@
 
 # Repo Radar widget
 
-A **native macOS widget** that shows your git repos' status and GitHub stats.
+[![Tests](https://github.com/Shrinkhal01/repo-radar-widget/actions/workflows/tests.yml/badge.svg)](https://github.com/Shrinkhal01/repo-radar-widget/actions/workflows/tests.yml)
+
+A **macOS desktop widget** that shows which of your git repos need a push, a commit or a pull, plus your GitHub stats.
+It runs on [Übersicht](https://tracesof.net/uebersicht/). A native version in Swift is started but parked.
 **No Claude needed** at runtime.
+
+## Install the desktop widget
+
+**No Xcode, no Claude.** Übersicht runs `radar.py` every 10 min and draws the result on your desktop.
+
+You need macOS and [Übersicht](https://tracesof.net/uebersicht/), which is free. For the GitHub numbers you also need the [GitHub CLI](https://cli.github.com), signed in with `gh auth login`.
+
+```bash
+brew install --cask ubersicht
+git clone https://github.com/Shrinkhal01/repo-radar-widget.git
+cd repo-radar-widget
+bash install.sh
+```
+
+- **Which repos?** It looks at the folder where you cloned this repo, so clone it next to your other projects. To use another folder, change `ROOT` at the top of `index.jsx`.
+
+- File: `ubersicht/repo-radar.widget/index.jsx` (edit = live reload)
+- Shows: **count**, **streak / this week / stars / followers**, top **8 repos** with chips + CI dot
+- **Click a repo** → Terminal opens in that folder
+- Data: `~/.repo-radar/radar.json` · errors: `~/.repo-radar/error.log`
+- Refresh now: Übersicht menu bar icon → **Refresh All Widgets**
+- **Move it: drag the header** (big number + title) · **double-click** the header → back to the default spot
+- **Resize it: drag the grip ⌟ in the bottom-right corner** → taller card = more rows · double-click the header also resets the size
+- **Scroll the list** with the trackpad / mouse wheel to see the rest · the bottom fades while there is more below
+- If dragging does nothing: Übersicht menu → **Preferences** → let widgets be **in front of desktop items / clickable**
 
 ## How it works (the newspaper picture)
 
 - **Reporter** = `backend/radar.py`: walks your repos, asks GitHub → writes **`radar.json`**
-- **Delivery boy** = `launchd`: runs the reporter **every 10 min** *(Phase 2)*
-- **Reader** = the Swift widget: only **reads** `radar.json` and draws it *(Phase 3)*
+- **Delivery boy** = Übersicht: runs the reporter **every 10 min**
+- **Reader** = the card on your desktop: only **reads** `radar.json` and draws it
 
-Why split? → macOS widgets are **sandboxed** → they **can't run `git`** or read your folders.
+Why split? → a **native** macOS widget is **sandboxed** → it **can't run `git`** or read your folders. With this split, both versions use the same reporter.
 
 ## Phases
 
@@ -39,27 +67,6 @@ config/                 made by xcodegen (Info.plists, entitlements)
 
 - **App Group** = a shared drawer → **because** the sandboxed widget can't open any other folder.
 
-## Desktop widget (Übersicht) — what we use now
-
-**No Xcode, no Claude.** Übersicht runs `radar.py` every 10 min and draws the result on your desktop.
-
-```bash
-brew install --cask ubersicht
-open -a Übersicht
-ln -s ~/Shrinkhal-Github/repo-radar-widget/ubersicht/repo-radar.widget \
-      ~/Library/Application\ Support/Übersicht/widgets/
-```
-
-- File: `ubersicht/repo-radar.widget/index.jsx` (edit = live reload)
-- Shows: **count**, **streak / this week / stars / followers**, top **8 repos** with chips + CI dot
-- **Click a repo** → Terminal opens in that folder
-- Data: `~/.repo-radar/radar.json` · errors: `~/.repo-radar/error.log`
-- Refresh now: Übersicht menu bar icon → **Refresh All Widgets**
-- **Move it: drag the header** (big number + title) · **double-click** the header → back to the default spot
-- **Resize it: drag the grip ⌟ in the bottom-right corner** → taller card = more rows · double-click the header also resets the size
-- **Scroll the list** with the trackpad / mouse wheel to see the rest · the bottom fades while there is more below
-- If dragging does nothing: Übersicht menu → **Preferences** → let widgets be **in front of desktop items / clickable**
-
 ## Native widget (parked) — build it on your Mac (one time)
 
 1. **Tools**
@@ -77,7 +84,7 @@ ln -s ~/Shrinkhal-Github/repo-radar-widget/ubersicht/repo-radar.widget \
 
 3. **Make the project and run it**
    ```bash
-   cd ~/Shrinkhal-Github/repo-radar-widget
+   cd repo-radar-widget
    xcodegen generate
    open RepoRadar.xcodeproj
    ```
@@ -108,7 +115,7 @@ ln -s ~/Shrinkhal-Github/repo-radar-widget/ubersicht/repo-radar.widget \
 ## Phase 1: run the backend alone
 
 ```bash
-cd ~/Shrinkhal-Github/repo-radar-widget/backend
+cd repo-radar-widget/backend
 python3 radar.py --print                 # git + GitHub
 python3 radar.py --no-github --print     # git only
 python3 -m unittest -v test_radar.py     # tests
@@ -152,3 +159,7 @@ python3 -m unittest -v test_radar.py     # tests
 
 - **Shrinkhal** ([@Shrinkhal01](https://github.com/Shrinkhal01)): idea, design choices, testing on a real Mac, every git command
 - **Claude** (Anthropic): pair programmer; wrote the Python backend, tests, Übersicht widget and the parked Swift code with Shrinkhal
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).

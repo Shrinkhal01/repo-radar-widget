@@ -11,7 +11,7 @@ What it does:
 
 Run it:
   python3 radar.py --print
-  python3 radar.py --root ~/Shrinkhal-Github --out radar.json --print
+  python3 radar.py --root ~/Projects --out radar.json --print
   python3 radar.py --no-github          # skip GitHub, only local git
 
 Needs: git. For GitHub stats: gh installed and logged in (`gh auth login`).
@@ -28,7 +28,10 @@ import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-DEFAULT_ROOT = "~/Shrinkhal-Github"
+# The folder where you cloned this repo, next to your other repos
+THIS_FILE = os.path.abspath(__file__)
+THIS_REPO = os.path.dirname(os.path.dirname(THIS_FILE))
+DEFAULT_ROOT = os.path.dirname(THIS_REPO)
 DEFAULT_OUT = "radar.json"
 GITHUB_EVERY_MIN = 30      # ask GitHub at most this often; reuse saved stats in between
 WORKERS = 6                # how many repos to read at the same time

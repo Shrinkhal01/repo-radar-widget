@@ -5,17 +5,23 @@
 import { run } from "uebersicht";
 
 // ---------- settings you may change ----------
-const PROJECT = "~/Shrinkhal-Github/repo-radar-widget";
-const ROOT = "~/Shrinkhal-Github";
+// The folder that holds your repos. "$REPO/.." = the folder where you cloned this one.
+const ROOT = '"$REPO/.."';
 const MAX_ROWS = 40; // the card height decides how many are visible
 // -------------------------------------------------
 
 const OUT = "~/.repo-radar/radar.json";
 
+// Finds this repo wherever you cloned it: Übersicht reaches the widget through a
+// symlink (install.sh makes it), and `cd -P` follows that link back to the real folder.
+const FIND_REPO =
+  `W=repo-radar.widget; [ -d "$W" ] || W=.; ` +
+  `REPO="$(cd -P "$W/../.." 2>/dev/null && pwd)"`;
+
 // 1. Backend: scan, write JSON, then print it so render() can read it
 export const command =
-  `mkdir -p ~/.repo-radar; ` +
-  `/usr/bin/python3 ${PROJECT}/backend/radar.py --root ${ROOT} --out ${OUT} >/dev/null 2>~/.repo-radar/error.log; ` +
+  `${FIND_REPO}; mkdir -p ~/.repo-radar; ` +
+  `/usr/bin/python3 "$REPO/backend/radar.py" --root ${ROOT} --out ${OUT} >/dev/null 2>~/.repo-radar/error.log; ` +
   `cat ${OUT}`;
 
 export const refreshFrequency = 10 * 60 * 1000; // 10 minutes
